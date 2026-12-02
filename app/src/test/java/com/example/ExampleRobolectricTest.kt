@@ -56,5 +56,11 @@ class ExampleRobolectricTest {
 
     composeTestRule.onNodeWithText("Redeemed Warrior AI Monetization Studio").assertIsDisplayed()
     composeTestRule.onNodeWithTag("google_sign_in_button").performScrollTo().assertIsDisplayed()
+
+    // Email & password alternative sign-in renders
+    composeTestRule.onNodeWithTag("email_input").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("password_input").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("email_sign_in_button").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("email_create_account_button").performScrollTo().assertIsDisplayed()
   }
 }

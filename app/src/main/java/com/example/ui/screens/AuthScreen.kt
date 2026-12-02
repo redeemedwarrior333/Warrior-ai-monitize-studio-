@@ -28,15 +28,21 @@ import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,9 +55,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import com.example.R
+import com.example.data.firebase.EmailPasswordAuth
 import com.example.data.firebase.GoogleSignInButton
 import com.example.data.firebase.attemptAutoSignIn
 import com.example.ui.theme.ChampagneGold
@@ -230,6 +239,145 @@ fun AuthScreen(
                         },
                         onAuthError = onGoogleAuthError
                     )
+
+                    // Email & password sign-in alternative
+                    var email by remember { mutableStateOf("") }
+                    var password by remember { mutableStateOf("") }
+                    var isEmailBusy by remember { mutableStateOf(false) }
+                    val emailScope = rememberCoroutineScope()
+
+                    fun validateEmailPassword(onValid: () -> Unit) {
+                        when {
+                            email.isBlank() || !email.contains('@') ->
+                                onGoogleAuthError("Enter a valid email address.")
+                            password.length < 6 ->
+                                onGoogleAuthError("Password must be at least 6 characters.")
+                            else -> onValid()
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        HorizontalDivider(modifier = Modifier.weight(1f))
+                        Text(
+                            text = "  or use your email  ",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        HorizontalDivider(modifier = Modifier.weight(1f))
+                    }
+
+                    OutlinedTextField(
+                        value = email,
+                        onValueChange = { email = it },
+                        label = { Text("Email address") },
+                        singleLine = true,
+                        enabled = !isEmailBusy,
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                            keyboardType = KeyboardType.Email
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("email_input")
+                    )
+
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = { password = it },
+                        label = { Text("Password") },
+                        singleLine = true,
+                        enabled = !isEmailBusy,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                            keyboardType = KeyboardType.Password
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("password_input")
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        androidx.compose.material3.Button(
+                            onClick = {
+                                onClearError()
+                                validateEmailPassword {
+                                    isEmailBusy = true
+                                    EmailPasswordAuth.signIn(
+                                        email = email,
+                                        password = password,
+                                        scope = emailScope,
+                                        onAuthSuccess = { user ->
+                                            isEmailBusy = false
+                                            onGoogleAuthSuccess(user)
+                                        },
+                                        onAuthError = { msg ->
+                                            isEmailBusy = false
+                                            onGoogleAuthError(msg)
+                                        }
+                                    )
+                                }
+                            },
+                            enabled = !isEmailBusy,
+                            shape = RoundedCornerShape(16.dp),
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(52.dp)
+                                .testTag("email_sign_in_button")
+                        ) {
+                            Text(
+                                text = "Sign In",
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                onClearError()
+                                validateEmailPassword {
+                                    isEmailBusy = true
+                                    EmailPasswordAuth.createAccount(
+                                        email = email,
+                                        password = password,
+                                        scope = emailScope,
+                                        onAuthSuccess = { user ->
+                                            isEmailBusy = false
+                                            onGoogleAuthSuccess(user)
+                                        },
+                                        onAuthError = { msg ->
+                                            isEmailBusy = false
+                                            onGoogleAuthError(msg)
+                                        }
+                                    )
+                                }
+                            },
+                            enabled = !isEmailBusy,
+                            shape = RoundedCornerShape(16.dp),
+                            border = androidx.compose.foundation.BorderStroke(
+                                1.dp,
+                                ChampagneGold.copy(alpha = 0.7f)
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(52.dp)
+                                .testTag("email_create_account_button")
+                        ) {
+                            Text(
+                                text = "Create Account",
+                                fontWeight = FontWeight.SemiBold,
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                        }
+                    }
 
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
