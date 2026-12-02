@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">Redeemed Warrior</string>
+    <string name="app_full_title">Redeemed Warrior AI Monetization Studio</string>
+    <string name="app_tagline">Your Ideas. Your Products. Your Business. Built With AI.</string>
+    <string name="sample_ai_notice_title">Sample AI Studio Preview</string>
+    <string name="sample_ai_notice_body">Live Gemini AI generation requires Firebase AI Logic in AI Studio. Currently showing structured sample studio outputs.</string>
+    <string name="auth_welcome_headline">Build, Design &amp; Monetize Your Digital Empire</string>
+    <string name="auth_sign_in">Sign In</string>
+    <string name="auth_create_account">Create Account</string>
+    <string name="nav_home">Studio</string>
+    <string name="nav_create">Create</string>
+    <string name="nav_design">Design</string>
+    <string name="nav_store">Store</string>
+    <string name="nav_growth">Growth</string>
+    <string name="error_insufficient_credits">Insufficient studio credits. Please upgrade your membership or authorize a smaller generation.</string>
+</resources>

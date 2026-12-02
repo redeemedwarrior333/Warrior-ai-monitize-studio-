@@ -1,0 +1,523 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1 / Safety Net: Default-deny catch-all MUST be first
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Zero-lookup verified owner check (safe for `allow list` rules)
+    function isOwnerAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email == 'godsredeemedwarrior@gmail.com' &&
+        request.auth.token.email_verified == true;
+    }
+
+    // Full admin check for single-document operations (`get`, `create`, `update`, `delete`)
+    function isAdmin() {
+      return isOwnerAdmin() ||
+        (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isRecentTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserAccount(data) {
+      return data.keys().hasAll(['userId', 'email', 'fullName', 'role', 'membershipTier', 'creditsRemaining', 'suspended', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'email', 'fullName', 'role', 'membershipTier', 'creditsRemaining', 'suspended', 'createdAt', 'updatedAt']) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120 &&
+        data.role in ['CREATOR', 'ADMIN'] &&
+        data.membershipTier in ['FREE_WARRIOR', 'PRO_WARRIOR', 'ELITE_WARRIOR'] &&
+        data.creditsRemaining is int && data.creditsRemaining >= 0 && data.creditsRemaining <= 1000000 &&
+        data.suspended is bool &&
+        isRecentTimestamp(data.createdAt) &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidAdminMarker(data) {
+      return data.keys().hasAll(['uid', 'grantedBy', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'grantedBy', 'createdAt']) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.grantedBy is string && data.grantedBy.size() >= 1 && data.grantedBy.size() <= 128 &&
+        isRecentTimestamp(data.createdAt);
+    }
+
+    function isValidMembershipPlan(data) {
+      return data.keys().hasAll(['tierKey', 'displayName', 'monthlyPriceUsd', 'monthlyCredits', 'maxStorefronts', 'allowsAdvancedDesign', 'allowsMarketingDept', 'allowsStoreIntegrations', 'allowsAnalyticsPro', 'benefitsSummary', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['tierKey', 'displayName', 'monthlyPriceUsd', 'monthlyCredits', 'maxStorefronts', 'allowsAdvancedDesign', 'allowsMarketingDept', 'allowsStoreIntegrations', 'allowsAnalyticsPro', 'benefitsSummary', 'createdAt', 'updatedAt']) &&
+        data.tierKey in ['FREE_WARRIOR', 'PRO_WARRIOR', 'ELITE_WARRIOR'] &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+        data.monthlyPriceUsd is number && data.monthlyPriceUsd >= 0 && data.monthlyPriceUsd <= 10000 &&
+        data.monthlyCredits is int && data.monthlyCredits >= 0 && data.monthlyCredits <= 1000000 &&
+        data.maxStorefronts is int && data.maxStorefronts >= 1 && data.maxStorefronts <= 500 &&
+        data.allowsAdvancedDesign is bool &&
+        data.allowsMarketingDept is bool &&
+        data.allowsStoreIntegrations is bool &&
+        data.allowsAnalyticsPro is bool &&
+        data.benefitsSummary is string && data.benefitsSummary.size() <= 500 &&
+        isRecentTimestamp(data.createdAt) &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidAnnouncement(data) {
+      return data.keys().hasAll(['title', 'message', 'active', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['title', 'message', 'active', 'createdAt', 'updatedAt']) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 1000 &&
+        data.active is bool &&
+        isRecentTimestamp(data.createdAt) &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidPlatformConfig(data) {
+      return data.keys().hasAll(['enabledMarketplaces', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['enabledMarketplaces', 'createdAt', 'updatedAt']) &&
+        data.enabledMarketplaces is list && data.enabledMarketplaces.size() <= 20 &&
+        (data.enabledMarketplaces.size() == 0 || data.enabledMarketplaces[0] is string) &&
+        isRecentTimestamp(data.createdAt) &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidDigitalProduct(data) {
+      return data.keys().hasAll(['userId', 'title', 'subtitle', 'description', 'productType', 'visualStyle', 'targetAudience', 'chaptersJson', 'designConfigJson', 'priceUsd', 'storefrontCollection', 'listedInStore', 'moderationStatus', 'sampleAiGenerated', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'title', 'subtitle', 'description', 'productType', 'visualStyle', 'targetAudience', 'chaptersJson', 'designConfigJson', 'priceUsd', 'storefrontCollection', 'listedInStore', 'moderationStatus', 'sampleAiGenerated', 'createdAt', 'updatedAt']) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.subtitle is string && data.subtitle.size() <= 300 &&
+        data.description is string && data.description.size() <= 8000 &&
+        data.productType is string && data.productType.size() >= 1 && data.productType.size() <= 80 &&
+        data.visualStyle is string && data.visualStyle.size() >= 1 && data.visualStyle.size() <= 80 &&
+        data.targetAudience is string && data.targetAudience.size() <= 300 &&
+        data.chaptersJson is string && data.chaptersJson.size() <= 400000 &&
+        data.designConfigJson is string && data.designConfigJson.size() <= 16000 &&
+        data.priceUsd is number && data.priceUsd >= 0 && data.priceUsd <= 100000 &&
+        data.storefrontCollection is string && data.storefrontCollection.size() <= 120 &&
+        data.listedInStore is bool &&
+        data.moderationStatus in ['APPROVED', 'FLAGGED', 'HIDDEN'] &&
+        data.sampleAiGenerated is bool &&
+        isRecentTimestamp(data.createdAt) &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidStoreOrder(data) {
+      return data.keys().hasAll(['userId', 'productId', 'productTitle', 'customerName', 'customerEmail', 'subtotalUsd', 'discountCode', 'discountUsd', 'totalUsd', 'paymentProcessor', 'paymentStatus', 'receiptNumber', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'productId', 'productTitle', 'customerName', 'customerEmail', 'subtotalUsd', 'discountCode', 'discountUsd', 'totalUsd', 'paymentProcessor', 'paymentStatus', 'receiptNumber', 'createdAt']) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.productId is string && data.productId.size() >= 1 && data.productId.size() <= 128 &&
+        data.productTitle is string && data.productTitle.size() >= 1 && data.productTitle.size() <= 200 &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120 &&
+        data.customerEmail is string && data.customerEmail.size() >= 3 && data.customerEmail.size() <= 254 &&
+        data.subtotalUsd is number && data.subtotalUsd >= 0 && data.subtotalUsd <= 100000 &&
+        data.discountCode is string && data.discountCode.size() <= 40 &&
+        data.discountUsd is number && data.discountUsd >= 0 && data.discountUsd <= 100000 &&
+        data.totalUsd is number && data.totalUsd >= 0 && data.totalUsd <= 100000 &&
+        data.paymentProcessor is string && data.paymentProcessor.size() >= 1 && data.paymentProcessor.size() <= 80 &&
+        data.paymentStatus is string && data.paymentStatus.size() >= 1 && data.paymentStatus.size() <= 60 &&
+        data.receiptNumber is string && data.receiptNumber.size() >= 1 && data.receiptNumber.size() <= 40 &&
+        isRecentTimestamp(data.createdAt);
+    }
+
+    function isValidAiUsageLog(data) {
+      return data.keys().hasAll(['userId', 'userEmail', 'actionName', 'creditsSpent', 'sampleMode', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'userEmail', 'actionName', 'creditsSpent', 'sampleMode', 'createdAt']) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 254 &&
+        data.actionName is string && data.actionName.size() >= 1 && data.actionName.size() <= 160 &&
+        data.creditsSpent is int && data.creditsSpent >= 0 && data.creditsSpent <= 1000 &&
+        data.sampleMode is bool &&
+        isRecentTimestamp(data.createdAt);
+    }
+
+    function isValidSupportTicket(data) {
+      return data.keys().hasAll(['userId', 'userEmail', 'subject', 'details', 'status', 'adminReply', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'userEmail', 'subject', 'details', 'status', 'adminReply', 'createdAt', 'updatedAt']) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 254 &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 200 &&
+        data.details is string && data.details.size() >= 1 && data.details.size() <= 2000 &&
+        data.status in ['OPEN', 'RESOLVED'] &&
+        data.adminReply is string && data.adminReply.size() <= 2000 &&
+        isRecentTimestamp(data.createdAt) &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidBrandKit(data) {
+      return data.keys().hasAll(['brandName', 'tagline', 'primaryColorHex', 'secondaryColorHex', 'accentColorHex', 'fontPairing', 'logoUri', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['brandName', 'tagline', 'primaryColorHex', 'secondaryColorHex', 'accentColorHex', 'fontPairing', 'logoUri', 'createdAt', 'updatedAt']) &&
+        data.brandName is string && data.brandName.size() >= 1 && data.brandName.size() <= 120 &&
+        data.tagline is string && data.tagline.size() <= 200 &&
+        data.primaryColorHex is int &&
+        data.secondaryColorHex is int &&
+        data.accentColorHex is int &&
+        data.fontPairing is string && data.fontPairing.size() <= 120 &&
+        data.logoUri is string && data.logoUri.size() <= 1000 &&
+        isRecentTimestamp(data.createdAt) &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidStorefront(data) {
+      return data.keys().hasAll(['storeName', 'slug', 'bio', 'welcomeHeadline', 'accentColorHex', 'collectionsCsv', 'stripeConnected', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['storeName', 'slug', 'bio', 'welcomeHeadline', 'accentColorHex', 'collectionsCsv', 'stripeConnected', 'createdAt', 'updatedAt']) &&
+        data.storeName is string && data.storeName.size() >= 1 && data.storeName.size() <= 120 &&
+        data.slug is string && data.slug.size() <= 120 &&
+        data.bio is string && data.bio.size() <= 1000 &&
+        data.welcomeHeadline is string && data.welcomeHeadline.size() <= 200 &&
+        data.accentColorHex is int &&
+        data.collectionsCsv is string && data.collectionsCsv.size() <= 1000 &&
+        data.stripeConnected is bool &&
+        isRecentTimestamp(data.createdAt) &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidDiscountCode(data) {
+      return data.keys().hasAll(['code', 'percentOff', 'active', 'redemptions', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['code', 'percentOff', 'active', 'redemptions', 'createdAt', 'updatedAt']) &&
+        data.code is string && data.code.size() >= 1 && data.code.size() <= 40 &&
+        data.percentOff is int && data.percentOff >= 1 && data.percentOff <= 95 &&
+        data.active is bool &&
+        data.redemptions is int && data.redemptions >= 0 && data.redemptions <= 1000000 &&
+        isRecentTimestamp(data.createdAt) &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidExpense(data) {
+      return data.keys().hasAll(['title', 'category', 'amountUsd', 'createdAt']) &&
+        data.keys().hasOnly(['title', 'category', 'amountUsd', 'createdAt']) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+        data.amountUsd is number && data.amountUsd >= 0 && data.amountUsd <= 1000000 &&
+        isRecentTimestamp(data.createdAt);
+    }
+
+    function isValidPublishingRecord(data) {
+      return data.keys().hasAll(['productId', 'productTitle', 'platform', 'status', 'externalProductId', 'externalUrl', 'responseMessage', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['productId', 'productTitle', 'platform', 'status', 'externalProductId', 'externalUrl', 'responseMessage', 'createdAt', 'updatedAt']) &&
+        data.productId is string && data.productId.size() >= 1 && data.productId.size() <= 128 &&
+        data.productTitle is string && data.productTitle.size() >= 1 && data.productTitle.size() <= 200 &&
+        data.platform is string && data.platform.size() >= 1 && data.platform.size() <= 60 &&
+        data.status is string && data.status.size() >= 1 && data.status.size() <= 60 &&
+        data.externalProductId is string && data.externalProductId.size() <= 128 &&
+        data.externalUrl is string && data.externalUrl.size() <= 1000 &&
+        data.responseMessage is string && data.responseMessage.size() <= 1000 &&
+        isRecentTimestamp(data.createdAt) &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidMarketingAsset(data) {
+      return data.keys().hasAll(['productId', 'productTitle', 'specialist', 'headline', 'bodyContent', 'hashtags', 'scheduledDateLabel', 'createdAt']) &&
+        data.keys().hasOnly(['productId', 'productTitle', 'specialist', 'headline', 'bodyContent', 'hashtags', 'scheduledDateLabel', 'createdAt']) &&
+        data.productId is string && data.productId.size() >= 1 && data.productId.size() <= 128 &&
+        data.productTitle is string && data.productTitle.size() >= 1 && data.productTitle.size() <= 200 &&
+        data.specialist is string && data.specialist.size() >= 1 && data.specialist.size() <= 100 &&
+        data.headline is string && data.headline.size() >= 1 && data.headline.size() <= 300 &&
+        data.bodyContent is string && data.bodyContent.size() >= 1 && data.bodyContent.size() <= 10000 &&
+        data.hashtags is string && data.hashtags.size() <= 1000 &&
+        data.scheduledDateLabel is string && data.scheduledDateLabel.size() <= 120 &&
+        isRecentTimestamp(data.createdAt);
+    }
+
+    function isValidBusinessBlueprint(data) {
+      return data.keys().hasAll(['ideaPrompt', 'blueprintJson', 'createdAt']) &&
+        data.keys().hasOnly(['ideaPrompt', 'blueprintJson', 'createdAt']) &&
+        data.ideaPrompt is string && data.ideaPrompt.size() >= 1 && data.ideaPrompt.size() <= 1000 &&
+        data.blueprintJson is string && data.blueprintJson.size() >= 2 && data.blueprintJson.size() <= 50000 &&
+        isRecentTimestamp(data.createdAt);
+    }
+
+    function isValidLaunchStep(data) {
+      return data.keys().hasAll(['stepNumber', 'title', 'description', 'completed', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['stepNumber', 'title', 'description', 'completed', 'createdAt', 'updatedAt']) &&
+        data.stepNumber is int && data.stepNumber >= 1 && data.stepNumber <= 50 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.description is string && data.description.size() <= 1000 &&
+        data.completed is bool &&
+        isRecentTimestamp(data.createdAt) &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidCoachMessage(data) {
+      return data.keys().hasAll(['sender', 'message', 'createdAt']) &&
+        data.keys().hasOnly(['sender', 'message', 'createdAt']) &&
+        data.sender in ['USER', 'COACH'] &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 10000 &&
+        isRecentTimestamp(data.createdAt);
+    }
+
+    function isValidCoachGoal(data) {
+      return data.keys().hasAll(['title', 'timeframe', 'completed', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['title', 'timeframe', 'completed', 'createdAt', 'updatedAt']) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 300 &&
+        data.timeframe is string && data.timeframe.size() >= 1 && data.timeframe.size() <= 80 &&
+        data.completed is bool &&
+        isRecentTimestamp(data.createdAt) &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    // --- Collection Rules ---
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isOwnerAdmin());
+
+      allow create: if isSignedIn() && isValidId(userId) &&
+        isOwner(userId) &&
+        incoming().userId == request.auth.uid &&
+        isValidUserAccount(incoming()) &&
+        (
+          isOwnerAdmin() ||
+          (incoming().role == 'CREATOR' && incoming().membershipTier == 'FREE_WARRIOR' && incoming().creditsRemaining <= 25 && incoming().suspended == false)
+        );
+
+      allow update: if isSignedIn() && isValidId(userId) &&
+        isValidUserAccount(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          (
+            isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().suspended == existing().suspended &&
+            incoming().email == existing().email &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'membershipTier', 'creditsRemaining', 'updatedAt'])
+          ) ||
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'role', 'membershipTier', 'creditsRemaining', 'suspended', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      // User-scoped Subcollections (wildcard userId inherited from outer scope; allow list never reads existing())
+      match /brand_kits/{kitId} {
+        allow list: if isOwner(userId);
+        allow get: if isValidId(kitId) && isOwner(userId);
+        allow create: if isValidId(kitId) && isOwner(userId) && isValidBrandKit(incoming());
+        allow update: if isValidId(kitId) && isOwner(userId) &&
+          isValidBrandKit(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['brandName', 'tagline', 'primaryColorHex', 'secondaryColorHex', 'accentColorHex', 'fontPairing', 'logoUri', 'updatedAt']);
+        allow delete: if isValidId(kitId) && isOwner(userId);
+      }
+
+      match /storefronts/{storefrontId} {
+        allow list: if isOwner(userId);
+        allow get: if isValidId(storefrontId) && isOwner(userId);
+        allow create: if isValidId(storefrontId) && isOwner(userId) && isValidStorefront(incoming());
+        allow update: if isValidId(storefrontId) && isOwner(userId) &&
+          isValidStorefront(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['storeName', 'slug', 'bio', 'welcomeHeadline', 'accentColorHex', 'collectionsCsv', 'stripeConnected', 'updatedAt']);
+        allow delete: if isValidId(storefrontId) && isOwner(userId);
+      }
+
+      match /discount_codes/{codeId} {
+        allow list: if isOwner(userId);
+        allow get: if isValidId(codeId) && isOwner(userId);
+        allow create: if isValidId(codeId) && isOwner(userId) && isValidDiscountCode(incoming());
+        allow update: if isValidId(codeId) && isOwner(userId) &&
+          isValidDiscountCode(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['code', 'percentOff', 'active', 'redemptions', 'updatedAt']);
+        allow delete: if isValidId(codeId) && isOwner(userId);
+      }
+
+      match /expenses/{expenseId} {
+        allow list: if isOwner(userId);
+        allow get: if isValidId(expenseId) && isOwner(userId);
+        allow create: if isValidId(expenseId) && isOwner(userId) && isValidExpense(incoming());
+        allow update: if false;
+        allow delete: if isValidId(expenseId) && isOwner(userId);
+      }
+
+      match /publishing_records/{recordId} {
+        allow list: if isOwner(userId);
+        allow get: if isValidId(recordId) && isOwner(userId);
+        allow create: if isValidId(recordId) && isOwner(userId) && isValidPublishingRecord(incoming());
+        allow update: if false;
+        allow delete: if isValidId(recordId) && isOwner(userId);
+      }
+
+      match /marketing_assets/{assetId} {
+        allow list: if isOwner(userId);
+        allow get: if isValidId(assetId) && isOwner(userId);
+        allow create: if isValidId(assetId) && isOwner(userId) && isValidMarketingAsset(incoming());
+        allow update: if false;
+        allow delete: if isValidId(assetId) && isOwner(userId);
+      }
+
+      match /business_blueprints/{blueprintId} {
+        allow list: if isOwner(userId);
+        allow get: if isValidId(blueprintId) && isOwner(userId);
+        allow create: if isValidId(blueprintId) && isOwner(userId) && isValidBusinessBlueprint(incoming());
+        allow update: if false;
+        allow delete: if isValidId(blueprintId) && isOwner(userId);
+      }
+
+      match /launch_steps/{stepId} {
+        allow list: if isOwner(userId);
+        allow get: if isValidId(stepId) && isOwner(userId);
+        allow create: if isValidId(stepId) && isOwner(userId) && isValidLaunchStep(incoming());
+        allow update: if isValidId(stepId) && isOwner(userId) &&
+          isValidLaunchStep(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().stepNumber == existing().stepNumber &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'updatedAt']);
+        allow delete: if isValidId(stepId) && isOwner(userId);
+      }
+
+      match /coach_messages/{messageId} {
+        allow list: if isOwner(userId);
+        allow get: if isValidId(messageId) && isOwner(userId);
+        allow create: if isValidId(messageId) && isOwner(userId) && isValidCoachMessage(incoming());
+        allow update: if false;
+        allow delete: if isValidId(messageId) && isOwner(userId);
+      }
+
+      match /coach_goals/{goalId} {
+        allow list: if isOwner(userId);
+        allow get: if isValidId(goalId) && isOwner(userId);
+        allow create: if isValidId(goalId) && isOwner(userId) && isValidCoachGoal(incoming());
+        allow update: if isValidId(goalId) && isOwner(userId) &&
+          isValidCoachGoal(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'updatedAt']);
+        allow delete: if isValidId(goalId) && isOwner(userId);
+      }
+    }
+
+    match /admins/{adminUid} {
+      allow list: if isOwnerAdmin();
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow create: if isValidId(adminUid) && isAdmin() && isValidAdminMarker(incoming()) && incoming().uid == adminUid;
+      allow update: if false;
+      allow delete: if isValidId(adminUid) && isAdmin();
+    }
+
+    match /membership_plans/{tierKey} {
+      allow list: if isSignedIn();
+      allow get: if isValidId(tierKey) && isSignedIn();
+      allow create: if isValidId(tierKey) && isAdmin() && isValidMembershipPlan(incoming()) && incoming().tierKey == tierKey;
+      allow update: if isValidId(tierKey) && isAdmin() &&
+        isValidMembershipPlan(incoming()) &&
+        incoming().tierKey == existing().tierKey &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'monthlyPriceUsd', 'monthlyCredits', 'maxStorefronts', 'allowsAdvancedDesign', 'allowsMarketingDept', 'allowsStoreIntegrations', 'allowsAnalyticsPro', 'benefitsSummary', 'updatedAt']);
+      allow delete: if isValidId(tierKey) && isAdmin();
+    }
+
+    match /platform_announcements/{announcementId} {
+      allow list: if isSignedIn();
+      allow get: if isValidId(announcementId) && isSignedIn();
+      allow create: if isValidId(announcementId) && isAdmin() && isValidAnnouncement(incoming());
+      allow update: if isValidId(announcementId) && isAdmin() &&
+        isValidAnnouncement(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'message', 'active', 'updatedAt']);
+      allow delete: if isValidId(announcementId) && isAdmin();
+    }
+
+    match /platform_config/{configId} {
+      allow list: if isSignedIn();
+      allow get: if isValidId(configId) && isSignedIn();
+      allow create: if isValidId(configId) && isAdmin() && isValidPlatformConfig(incoming());
+      allow update: if isValidId(configId) && isAdmin() &&
+        isValidPlatformConfig(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['enabledMarketplaces', 'updatedAt']);
+      allow delete: if isValidId(configId) && isAdmin();
+    }
+
+    match /digital_products/{productId} {
+      allow get: if isSignedIn() && isValidId(productId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isOwnerAdmin());
+
+      allow create: if isSignedIn() && isValidId(productId) &&
+        isValidDigitalProduct(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().moderationStatus == 'APPROVED';
+
+      allow update: if isSignedIn() && isValidId(productId) &&
+        isValidDigitalProduct(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          (
+            existing().userId == request.auth.uid &&
+            incoming().moderationStatus == existing().moderationStatus &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subtitle', 'description', 'chaptersJson', 'designConfigJson', 'priceUsd', 'storefrontCollection', 'listedInStore', 'updatedAt'])
+          ) ||
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['moderationStatus', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isSignedIn() && isValidId(productId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    match /store_orders/{orderId} {
+      allow get: if isSignedIn() && isValidId(orderId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isOwnerAdmin());
+      allow create: if isSignedIn() && isValidId(orderId) &&
+        isValidStoreOrder(incoming()) &&
+        incoming().userId == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    match /ai_usage_logs/{logId} {
+      allow get: if isSignedIn() && isValidId(logId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isOwnerAdmin());
+      allow create: if isSignedIn() && isValidId(logId) &&
+        isValidAiUsageLog(incoming()) &&
+        incoming().userId == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    match /support_tickets/{ticketId} {
+      allow get: if isSignedIn() && isValidId(ticketId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isOwnerAdmin());
+
+      allow create: if isSignedIn() && isValidId(ticketId) &&
+        isValidSupportTicket(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'OPEN' &&
+        incoming().adminReply == '';
+
+      allow update: if isSignedIn() && isValidId(ticketId) &&
+        isValidSupportTicket(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        existing().status == 'OPEN' &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminReply', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(ticketId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+  }
+}

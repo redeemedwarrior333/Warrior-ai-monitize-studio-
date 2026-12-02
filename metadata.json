@@ -1,0 +1,6 @@
+{
+  "name": "Redeemed Warrior",
+  "description": "AI-powered digital product creation, design studio, storefront builder, marketplace publishing, and business monetization studio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

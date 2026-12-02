@@ -1,0 +1,371 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Authenticated creator or platform owner profile with membership tier and credit balance",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "email": { "type": "string" },
+        "fullName": { "type": "string" },
+        "role": { "type": "string", "enum": ["CREATOR", "ADMIN"] },
+        "membershipTier": { "type": "string", "enum": ["FREE_WARRIOR", "PRO_WARRIOR", "ELITE_WARRIOR"] },
+        "creditsRemaining": { "type": "integer" },
+        "suspended": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "email", "fullName", "role", "membershipTier", "creditsRemaining", "suspended", "createdAt", "updatedAt"]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Trusted marker document for promoted administrators",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "grantedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "grantedBy", "createdAt"]
+    },
+    "MembershipPlan": {
+      "title": "MembershipPlan",
+      "description": "Studio subscription tier pricing and credit allowances",
+      "type": "object",
+      "properties": {
+        "tierKey": { "type": "string", "enum": ["FREE_WARRIOR", "PRO_WARRIOR", "ELITE_WARRIOR"] },
+        "displayName": { "type": "string" },
+        "monthlyPriceUsd": { "type": "number" },
+        "monthlyCredits": { "type": "integer" },
+        "maxStorefronts": { "type": "integer" },
+        "allowsAdvancedDesign": { "type": "boolean" },
+        "allowsMarketingDept": { "type": "boolean" },
+        "allowsStoreIntegrations": { "type": "boolean" },
+        "allowsAnalyticsPro": { "type": "boolean" },
+        "benefitsSummary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tierKey", "displayName", "monthlyPriceUsd", "monthlyCredits", "maxStorefronts", "allowsAdvancedDesign", "allowsMarketingDept", "allowsStoreIntegrations", "allowsAnalyticsPro", "benefitsSummary", "createdAt", "updatedAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Platform-wide owner announcements",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "message", "active", "createdAt", "updatedAt"]
+    },
+    "PlatformConfig": {
+      "title": "PlatformConfig",
+      "description": "Global platform configuration such as enabled marketplaces",
+      "type": "object",
+      "properties": {
+        "enabledMarketplaces": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["enabledMarketplaces", "createdAt", "updatedAt"]
+    },
+    "DigitalProduct": {
+      "title": "DigitalProduct",
+      "description": "Creator digital product with chapters and design configuration",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "description": { "type": "string" },
+        "productType": { "type": "string" },
+        "visualStyle": { "type": "string" },
+        "targetAudience": { "type": "string" },
+        "chaptersJson": { "type": "string" },
+        "designConfigJson": { "type": "string" },
+        "priceUsd": { "type": "number" },
+        "storefrontCollection": { "type": "string" },
+        "listedInStore": { "type": "boolean" },
+        "moderationStatus": { "type": "string", "enum": ["APPROVED", "FLAGGED", "HIDDEN"] },
+        "sampleAiGenerated": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "subtitle", "description", "productType", "visualStyle", "targetAudience", "chaptersJson", "designConfigJson", "priceUsd", "storefrontCollection", "listedInStore", "moderationStatus", "sampleAiGenerated", "createdAt", "updatedAt"]
+    },
+    "StoreOrder": {
+      "title": "StoreOrder",
+      "description": "Customer order recorded on creator storefront",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "productId": { "type": "string" },
+        "productTitle": { "type": "string" },
+        "customerName": { "type": "string" },
+        "customerEmail": { "type": "string" },
+        "subtotalUsd": { "type": "number" },
+        "discountCode": { "type": "string" },
+        "discountUsd": { "type": "number" },
+        "totalUsd": { "type": "number" },
+        "paymentProcessor": { "type": "string" },
+        "paymentStatus": { "type": "string" },
+        "receiptNumber": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "productId", "productTitle", "customerName", "customerEmail", "subtotalUsd", "discountCode", "discountUsd", "totalUsd", "paymentProcessor", "paymentStatus", "receiptNumber", "createdAt"]
+    },
+    "AiUsageLog": {
+      "title": "AiUsageLog",
+      "description": "Audit log for AI credit usage",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "actionName": { "type": "string" },
+        "creditsSpent": { "type": "integer" },
+        "sampleMode": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userEmail", "actionName", "creditsSpent", "sampleMode", "createdAt"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Creator support request handled by platform owner",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "subject": { "type": "string" },
+        "details": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "RESOLVED"] },
+        "adminReply": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userEmail", "subject", "details", "status", "adminReply", "createdAt", "updatedAt"]
+    },
+    "BrandKit": {
+      "title": "BrandKit",
+      "description": "Creator studio brand identity settings",
+      "type": "object",
+      "properties": {
+        "brandName": { "type": "string" },
+        "tagline": { "type": "string" },
+        "primaryColorHex": { "type": "integer" },
+        "secondaryColorHex": { "type": "integer" },
+        "accentColorHex": { "type": "integer" },
+        "fontPairing": { "type": "string" },
+        "logoUri": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["brandName", "tagline", "primaryColorHex", "secondaryColorHex", "accentColorHex", "fontPairing", "logoUri", "createdAt", "updatedAt"]
+    },
+    "Storefront": {
+      "title": "Storefront",
+      "description": "Creator personal digital storefront",
+      "type": "object",
+      "properties": {
+        "storeName": { "type": "string" },
+        "slug": { "type": "string" },
+        "bio": { "type": "string" },
+        "welcomeHeadline": { "type": "string" },
+        "accentColorHex": { "type": "integer" },
+        "collectionsCsv": { "type": "string" },
+        "stripeConnected": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["storeName", "slug", "bio", "welcomeHeadline", "accentColorHex", "collectionsCsv", "stripeConnected", "createdAt", "updatedAt"]
+    },
+    "DiscountCode": {
+      "title": "DiscountCode",
+      "description": "Promotional discount code for storefront checkout",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string" },
+        "percentOff": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "redemptions": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "percentOff", "active", "redemptions", "createdAt", "updatedAt"]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Creator business expense entry",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "amountUsd": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "amountUsd", "createdAt"]
+    },
+    "PublishingRecord": {
+      "title": "PublishingRecord",
+      "description": "Marketplace publishing status or listing package export log",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string" },
+        "productTitle": { "type": "string" },
+        "platform": { "type": "string" },
+        "status": { "type": "string" },
+        "externalProductId": { "type": "string" },
+        "externalUrl": { "type": "string" },
+        "responseMessage": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productId", "productTitle", "platform", "status", "externalProductId", "externalUrl", "responseMessage", "createdAt", "updatedAt"]
+    },
+    "MarketingAsset": {
+      "title": "MarketingAsset",
+      "description": "Generated AI marketing specialist campaign asset",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string" },
+        "productTitle": { "type": "string" },
+        "specialist": { "type": "string" },
+        "headline": { "type": "string" },
+        "bodyContent": { "type": "string" },
+        "hashtags": { "type": "string" },
+        "scheduledDateLabel": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productId", "productTitle", "specialist", "headline", "bodyContent", "hashtags", "scheduledDateLabel", "createdAt"]
+    },
+    "BusinessBlueprint": {
+      "title": "BusinessBlueprint",
+      "description": "AI Business Builder strategic blueprint",
+      "type": "object",
+      "properties": {
+        "ideaPrompt": { "type": "string" },
+        "blueprintJson": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ideaPrompt", "blueprintJson", "createdAt"]
+    },
+    "LaunchStep": {
+      "title": "LaunchStep",
+      "description": "Beginner-friendly business launch roadmap step",
+      "type": "object",
+      "properties": {
+        "stepNumber": { "type": "integer" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "completed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["stepNumber", "title", "description", "completed", "createdAt", "updatedAt"]
+    },
+    "CoachMessage": {
+      "title": "CoachMessage",
+      "description": "Conversational AI Business Coach history",
+      "type": "object",
+      "properties": {
+        "sender": { "type": "string", "enum": ["USER", "COACH"] },
+        "message": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sender", "message", "createdAt"]
+    },
+    "CoachGoal": {
+      "title": "CoachGoal",
+      "description": "Weekly business goals and daily coach assignments",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "timeframe": { "type": "string" },
+        "completed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "timeframe", "completed", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "User profile accounts"
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Promoted admin permissions marker"
+    },
+    "/membership_plans/{tierKey}": {
+      "schema": { "$ref": "#/entities/MembershipPlan" },
+      "description": "Platform membership tier catalog"
+    },
+    "/platform_announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Platform-wide announcements"
+    },
+    "/platform_config/{configId}": {
+      "schema": { "$ref": "#/entities/PlatformConfig" },
+      "description": "Platform-wide marketplace availability config"
+    },
+    "/digital_products/{productId}": {
+      "schema": { "$ref": "#/entities/DigitalProduct" },
+      "description": "Creator digital products"
+    },
+    "/store_orders/{orderId}": {
+      "schema": { "$ref": "#/entities/StoreOrder" },
+      "description": "Storefront orders"
+    },
+    "/ai_usage_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AiUsageLog" },
+      "description": "AI credit audit logs"
+    },
+    "/support_tickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "Creator support tickets"
+    },
+    "/users/{userId}/brand_kits/{kitId}": {
+      "schema": { "$ref": "#/entities/BrandKit" },
+      "description": "User brand kit"
+    },
+    "/users/{userId}/storefronts/{storefrontId}": {
+      "schema": { "$ref": "#/entities/Storefront" },
+      "description": "User storefronts"
+    },
+    "/users/{userId}/discount_codes/{codeId}": {
+      "schema": { "$ref": "#/entities/DiscountCode" },
+      "description": "User storefront discount codes"
+    },
+    "/users/{userId}/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/Expense" },
+      "description": "User business expenses"
+    },
+    "/users/{userId}/publishing_records/{recordId}": {
+      "schema": { "$ref": "#/entities/PublishingRecord" },
+      "description": "User marketplace publishing records"
+    },
+    "/users/{userId}/marketing_assets/{assetId}": {
+      "schema": { "$ref": "#/entities/MarketingAsset" },
+      "description": "User AI marketing campaign assets"
+    },
+    "/users/{userId}/business_blueprints/{blueprintId}": {
+      "schema": { "$ref": "#/entities/BusinessBlueprint" },
+      "description": "User AI business blueprints"
+    },
+    "/users/{userId}/launch_steps/{stepId}": {
+      "schema": { "$ref": "#/entities/LaunchStep" },
+      "description": "User beginner launch steps"
+    },
+    "/users/{userId}/coach_messages/{messageId}": {
+      "schema": { "$ref": "#/entities/CoachMessage" },
+      "description": "User AI business coach messages"
+    },
+    "/users/{userId}/coach_goals/{goalId}": {
+      "schema": { "$ref": "#/entities/CoachGoal" },
+      "description": "User AI business coach goals"
+    }
+  }
+}
